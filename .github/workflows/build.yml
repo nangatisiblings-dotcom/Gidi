@@ -1,0 +1,44 @@
+name: Build Gideon APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -q Gideon-Android.zip
+
+      - name: Download wake word model
+        run: |
+          mkdir -p gideon/app/src/main/assets
+          curl -L -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          unzip -q model.zip
+          mv vosk-model-small-en-us-0.15 gideon/app/src/main/assets/model
+          grep -rw -m1 gideon gideon/app/src/main/assets/model/graph/words.txt || echo "NOTE gideon is not in the model vocabulary"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        working-directory: gideon
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gideon-APK
+          path: gideon/app/build/outputs/apk/debug/app-debug.apk
